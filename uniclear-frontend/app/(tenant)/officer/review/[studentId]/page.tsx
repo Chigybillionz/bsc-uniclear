@@ -1174,11 +1174,17 @@ export default function ReviewPage({ params }: { params: Promise<{ studentId: st
               variant="danger"
               className="w-full py-3 h-auto text-sm font-bold bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white shadow-xs rounded-xl flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               loading={rejecting}
-              disabled={rejecting || isCurrentStageApproved || !isAssignedToActiveStage}
+              disabled={rejecting || !isAssignedToActiveStage}
               onClick={() => setRejectOpen(true)}
             >
               <XCircle className="h-4 w-4" />
-              <span>{rejecting ? 'Rejecting...' : `Reject ${activeStage?.name || 'Stage'}`}</span>
+              <span>
+                {rejecting
+                  ? 'Rejecting...'
+                  : isCurrentStageApproved
+                  ? `Revoke Endorsement & Reject ${activeStage?.name || 'Stage'}`
+                  : `Reject ${activeStage?.name || 'Stage'}`}
+              </span>
             </Button>
           </div>
         </Card>
@@ -1190,12 +1196,19 @@ export default function ReviewPage({ params }: { params: Promise<{ studentId: st
       {rejectOpen && (
         <RejectDialog
           isPending={rejecting}
+          isRevoke={isCurrentStageApproved}
+          stageName={activeStage?.name}
           onConfirm={remarks =>
             reject(
               { requestId: clearance.id, stageId: activeStageId, remarks },
               {
                 onSuccess: () => {
                   setRejectOpen(false)
+                  toast.success(
+                    isCurrentStageApproved
+                      ? `Official endorsement for "${activeStage?.name}" has been revoked.`
+                      : `Stage "${activeStage?.name}" rejected.`
+                  )
                   qc.invalidateQueries()
                   router.push(ROUTES.officer.queue)
                 },

@@ -103,8 +103,10 @@ export class ClearanceService {
       level:        student?.level        ?? undefined,
     })
     const required = requirements.filter(r => r.isRequired)
+    const stageUploaded = (await DocumentsRepository.findByStage(requestId, targetStageId, universityId)) || []
     const allUploaded = (await DocumentsRepository.findByRequest(requestId, universityId)) || []
-    const validUploaded = allUploaded.filter(d => d.status !== 'REJECTED')
+    const combinedDocs = Array.from(new Map([...stageUploaded, ...allUploaded].map(d => [d.id || d.documentTypeId, d])).values())
+    const validUploaded = combinedDocs.filter(d => d.status !== 'REJECTED')
     const uploadedTypeIds = validUploaded.map(d => d.documentTypeId)
     const missing = required.filter(r => !uploadedTypeIds.includes(r.documentTypeId))
 
@@ -209,10 +211,12 @@ export class ClearanceService {
     })
     const required = requirements.filter(r => r.isRequired)
     if (required.length > 0) {
-      // Fetch ALL documents for this request (not just stage-filtered) so that
-      // documents uploaded before stage routing are still found
-      const allUploaded = await DocumentsRepository.findByRequest(requestId, universityId)
-      const validUploaded = allUploaded.filter(d => d.status !== 'REJECTED')
+      // Fetch both stage-routed and request-level documents so that
+      // documents uploaded in advance or during earlier stages are verified
+      const stageUploaded = (await DocumentsRepository.findByStage(requestId, stageIdToApprove, universityId)) || []
+      const allUploaded = (await DocumentsRepository.findByRequest(requestId, universityId)) || []
+      const combinedDocs = Array.from(new Map([...stageUploaded, ...allUploaded].map(d => [d.id || d.documentTypeId, d])).values())
+      const validUploaded = combinedDocs.filter(d => d.status !== 'REJECTED')
       const uploadedTypeIds = validUploaded.map(d => d.documentTypeId)
       const missing = required.filter(r => !uploadedTypeIds.includes(r.documentTypeId))
       if (missing.length > 0) {
@@ -270,6 +274,47 @@ export class ClearanceService {
             issuedData,
           },
         })
+
+        // Auto-generate matric number if campaign is configured for it
+        const campaign = clearance.campaign as any
+        if (campaign?.issuesMatricNumber) {
+          const existingStudent = await tx.student.findUnique({ where: { id: studentId } })
+          // Only assign if student doesn't already have a matric number
+          if (existingStudent && !existingStudent.matricNo) {
+            // Determine prefix: use campaign's custom prefix or extract start year from session name
+            let prefix = campaign.matricPrefix
+            if (!prefix) {
+              const session = await tx.academicSession.findFirst({ where: { id: clearance.sessionId } })
+              // Session name is like "2022/2023" — take the first part
+              prefix = session?.name?.split('/')[0]?.trim() || new Date().getFullYear().toString()
+            }
+
+            // Find the highest existing matric number with this prefix in this university
+            // Matric format: PREFIX/NNNNNN  e.g. 2022/000001
+            const existing = await tx.student.findMany({
+              where: {
+                universityId,
+                matricNo: { startsWith: `${prefix}/` },
+              },
+              select: { matricNo: true },
+              orderBy: { matricNo: 'desc' },
+              take: 1,
+            })
+
+            let nextCounter = 1
+            if (existing.length > 0 && existing[0].matricNo) {
+              const parts = existing[0].matricNo.split('/')
+              const lastNum = parseInt(parts[parts.length - 1], 10)
+              if (!isNaN(lastNum)) nextCounter = lastNum + 1
+            }
+
+            const matricNo = `${prefix}/${nextCounter.toString().padStart(6, '0')}`
+            await tx.student.update({
+              where: { id: studentId },
+              data: { matricNo },
+            })
+          }
+        }
       } else {
         const nextUnapprovedStage = campaignStages.find(s => remainingUnapprovedStageIds.includes(s.id))
         const nextStageId = nextUnapprovedStage?.id || clearance.currentStageId
