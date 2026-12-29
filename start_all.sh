@@ -1,10 +1,11 @@
 #!/bin/bash
+cd "$(dirname "$0")"
 echo "========================================================"
 echo "    UNICLEAR DEFENSE SYSTEM: 1-CLICK STARTUP SCRIPT     "
 echo "========================================================"
 
 # 1. Start Docker Containers
-echo "[1/4] Starting PostgreSQL and Adminer containers..."
+echo "[1/4] Starting PostgreSQL, Mailpit, and Adminer containers..."
 docker compose up -d
 
 # 2. Wait for Database Readiness
@@ -17,6 +18,7 @@ echo "Database is ready!"
 # 3. Start Backend API
 echo "[3/4] Launching UniClear Express Backend (Port 5000)..."
 cd uniclear-backend
+npm run prisma:migrate || exit 1
 npm run dev > ../backend.log 2>&1 &
 BACKEND_PID=$!
 cd ..

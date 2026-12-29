@@ -305,7 +305,7 @@ async function main() {
   });
   console.log("✅ Officer created:", officerUser.email);
 
-  const allStages = await db.clearanceStage.findMany({ where: { campaignId: IDS.campaign } });
+  const allStages = await db.clearanceStage.findMany({ where: { campaignId: campaign.id } });
   for (const stg of allStages) {
     const existingAssignment = await db.stageOfficerAssignment.findFirst({
       where: { officerId: officer.id, stageId: stg.id },

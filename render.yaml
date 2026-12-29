@@ -3,8 +3,9 @@ services:
     name: uniclear-api
     runtime: node
     rootDir: uniclear-backend
-    buildCommand: npm install --include=dev && npm run build
+    buildCommand: npm ci && npm run build
     startCommand: npm start
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
@@ -25,21 +26,21 @@ services:
       - key: STORAGE_PROVIDER
         value: supabase
       - key: SUPABASE_S3_ACCESS_KEY_ID
-        value: 66ec9a6d472747a2ebeb0ba0c766d7ee
+        sync: false
       - key: SUPABASE_S3_SECRET_ACCESS_KEY
         sync: false
       - key: SUPABASE_S3_ENDPOINT
-        value: https://ltqyaavtoiqaibfcnnsj.supabase.co/storage/v1/s3
+        sync: false
       - key: SUPABASE_S3_REGION
-        value: eu-central-2
+        sync: false
       - key: SUPABASE_STORAGE_BUCKET
-        value: uniclear
+        sync: false
       - key: EMAIL_PROVIDER
         value: gmail
       - key: EMAIL_FROM
-        value: mosesjohnson706@gmail.com
+        sync: false
       - key: GOOGLE_CLIENT_ID
-        value: 140468195317-oo6lpu3g009ga545009a25uue6d2enh1.apps.googleusercontent.com
+        sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: GMAIL_REFRESH_TOKEN

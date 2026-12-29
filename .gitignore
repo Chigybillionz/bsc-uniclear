@@ -24,3 +24,14 @@ start
 start.sh
 .local-logs/
 /uniclear-backend/scripts/sync-s3.js
+
+# Local environment and generated app files
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules/
+**/.next/
+**/dist/
+**/coverage/
+**/uploads/
+*.tsbuildinfo
